@@ -1,0 +1,843 @@
+/* =============================================================================
+   Claude Biu · UI Refinement Layer  (Claude-style palette)
+   Loaded after index.cbbc5cad.css. Pure CSS override — no JS/logic changes.
+   Theme class (.dark / .light) lives on <html>.
+
+   Palette roles (the Claude print system):
+     cream   #faf9f5   paper / the user
+     orange  #d97757   the brand accent
+     ink     #1f1e1d   linework
+     ground  #262624   the warm near-black the print sits on
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   1. Surface tokens (not written inline by the app, so CSS can own them)
+   ------------------------------------------------------------------------ */
+.dark {
+  /* the app writes --heroui-foreground inline; !important wins over inline */
+  --heroui-foreground: 48 33.3% 97.1% !important;
+
+  --heroui-content1: 36 5.9% 16.7%;
+  --heroui-content1-foreground: 40 31% 94.3%;
+  --heroui-content2: 37.5 8.2% 19.2%;
+  --heroui-content2-foreground: 38.6 26.9% 89.8%;
+  --heroui-content3: 36 8.8% 22.4%;
+  --heroui-content3-foreground: 38.8 22.7% 85.3%;
+  --heroui-content4: 36.9 9.9% 25.7%;
+  --heroui-content4-foreground: 37.1 20.4% 79.8%;
+
+  --heroui-default: 36.9 9.9% 25.7%;
+  --heroui-default-foreground: 48 33.3% 97.1%;
+  --heroui-default-50: 36 5.9% 16.7%;
+  --heroui-default-100: 37.5 8.2% 19.2%;
+  --heroui-default-200: 36 8.8% 22.4%;
+  --heroui-default-300: 36.9 9.9% 25.7%;
+  --heroui-default-400: 36 9.7% 30.4%;
+
+  --heroui-divider: 48 33.3% 97.1%;
+  --heroui-focus: 14.8 63.1% 59.6%;
+  --heroui-overlay: 30 3.3% 8%;
+
+  --heroui-radius-small: 10px;
+  --heroui-radius-large: 18px;
+
+  --heroui-box-shadow-small:
+    0 1px 2px 0 hsl(30 8% 4% / .40), 0 4px 14px -6px hsl(30 8% 4% / .55),
+    inset 0 0 0 1px hsl(48 33.3% 97.1% / .05);
+  --heroui-box-shadow-medium:
+    0 2px 6px 0 hsl(30 8% 4% / .42), 0 18px 44px -14px hsl(30 8% 4% / .62),
+    inset 0 0 0 1px hsl(48 33.3% 97.1% / .06);
+  --heroui-box-shadow-large:
+    0 6px 14px 0 hsl(30 8% 4% / .45), 0 36px 80px -20px hsl(30 8% 4% / .70),
+    inset 0 0 0 1px hsl(48 33.3% 97.1% / .07);
+
+  --heroui-disabled-opacity: .42;
+  --heroui-hover-opacity: .92;
+}
+
+.light {
+  --heroui-foreground: 30 3.3% 11.8% !important;
+
+  --heroui-content1: 0 0% 100%;
+  --heroui-content1-foreground: 30 3.3% 11.8%;
+  --heroui-content2: 42 31.3% 93.7%;
+  --heroui-content2-foreground: 37.5 8.2% 19.2%;
+  --heroui-content3: 40 28.3% 89.6%;
+  --heroui-content3-foreground: 36.9 9.9% 25.7%;
+  --heroui-content4: 40 26.6% 84.5%;
+  --heroui-content4-foreground: 37.5 9.5% 32.9%;
+
+  --heroui-default: 40 26.6% 84.5%;
+  --heroui-default-foreground: 30 3.3% 11.8%;
+  --heroui-default-50: 0 0% 100%;
+  --heroui-default-100: 42 31.3% 93.7%;
+  --heroui-default-200: 40 28.3% 89.6%;
+  --heroui-default-300: 40 26.6% 84.5%;
+  --heroui-default-400: 40 24.8% 78.6%;
+
+  --heroui-divider: 30 3.3% 11.8%;
+  --heroui-focus: 15.1 51.8% 50.4%;
+  --heroui-overlay: 30 3.3% 11.8%;
+
+  --heroui-radius-small: 10px;
+  --heroui-radius-large: 18px;
+
+  --heroui-box-shadow-small:
+    0 1px 2px 0 hsl(36 20% 18% / .06), 0 4px 12px -6px hsl(36 20% 18% / .10),
+    inset 0 0 0 1px hsl(36 20% 18% / .05);
+  --heroui-box-shadow-medium:
+    0 2px 6px 0 hsl(36 20% 18% / .07), 0 16px 40px -14px hsl(36 20% 18% / .16),
+    inset 0 0 0 1px hsl(36 20% 18% / .05);
+  --heroui-box-shadow-large:
+    0 6px 14px 0 hsl(36 20% 18% / .08), 0 34px 70px -20px hsl(36 20% 18% / .20),
+    inset 0 0 0 1px hsl(36 20% 18% / .06);
+
+  --heroui-disabled-opacity: .45;
+  --heroui-hover-opacity: .9;
+}
+
+/* ---------------------------------------------------------------------------
+   2. Type — Claude sets its wordmark and headings in a serif
+   ------------------------------------------------------------------------ */
+:root {
+  --biu-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    "Songti SC", "Noto Serif SC", serif;
+  --biu-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+body {
+  background-color: hsl(var(--heroui-background));
+  color: hsl(var(--heroui-foreground));
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: hsl(var(--heroui-primary) / .30);
+  color: hsl(var(--heroui-foreground));
+}
+
+/* the brand wordmark beside the portrait */
+div[class~="window-drag"] span[class~="font-bold"] {
+  font-family: var(--biu-serif);
+  font-weight: 600;
+  font-size: 1.25rem;
+  letter-spacing: .01em;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   3. Ambient depth — a warm glow instead of a cool one
+   ------------------------------------------------------------------------ */
+div[class~="min-h-0"][class~="flex-1"][class~="overflow-hidden"] {
+  position: relative;
+  isolation: isolate;
+}
+div[class~="min-h-0"][class~="flex-1"][class~="overflow-hidden"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(880px 400px at 6% -12%, hsl(var(--heroui-primary) / .10), transparent 66%),
+    radial-gradient(680px 320px at 94% -6%, hsl(33.5 68.7% 61.2% / .05), transparent 68%);
+}
+.light div[class~="min-h-0"][class~="flex-1"][class~="overflow-hidden"]::before {
+  background:
+    radial-gradient(880px 400px at 6% -12%, hsl(var(--heroui-primary) / .11), transparent 66%),
+    radial-gradient(680px 320px at 94% -6%, hsl(33.5 68.7% 61.2% / .07), transparent 68%);
+}
+
+/* ---------------------------------------------------------------------------
+   4. Sidebar
+   ------------------------------------------------------------------------ */
+div[class~="border-divider/30"] {
+  border-right-color: hsl(var(--heroui-foreground) / .09);
+  position: relative;
+  z-index: 1;
+}
+.dark div[class~="border-divider/30"] {
+  background-image: linear-gradient(180deg, hsl(40 6% 11%), hsl(36 7% 14%) 55%, hsl(38 6% 12.5%));
+  box-shadow: 1px 0 0 0 hsl(48 33.3% 97.1% / .035), 26px 0 60px -40px hsl(30 10% 4% / .95);
+}
+.light div[class~="border-divider/30"] {
+  background-image: linear-gradient(180deg, hsl(42 31% 95%), hsl(40 28% 92.5%));
+  box-shadow: 1px 0 0 0 hsl(36 20% 18% / .07);
+}
+
+/* logo lockup */
+div[class~="window-drag"][class~="text-primary"] {
+  background: linear-gradient(90deg, hsl(var(--heroui-primary) / .13), transparent 70%);
+  box-shadow: inset 0 -1px 0 0 hsl(var(--heroui-foreground) / .06);
+}
+
+/* the portrait itself */
+div[class~="window-drag"] img {
+  border-radius: 10px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px hsl(30 10% 4% / .45));
+}
+
+/* nav links: soft hover slide */
+div[class~="items-stretch"] > a,
+div[class~="flex-col"][class~="items-stretch"] > a {
+  border-radius: var(--heroui-radius-small);
+  transition:
+    background-color .18s cubic-bezier(.4, 0, .2, 1),
+    color .18s cubic-bezier(.4, 0, .2, 1),
+    translate .18s cubic-bezier(.4, 0, .2, 1);
+}
+div[class~="items-stretch"] > a:hover {
+  background-color: hsl(var(--heroui-foreground) / .06);
+  translate: 2px 0;
+}
+
+/* active nav item: brand wash + accent bar */
+a[class~="bg-primary/20"] {
+  background-image: linear-gradient(90deg, hsl(var(--heroui-primary) / .22), hsl(var(--heroui-primary) / .05) 85%);
+  color: hsl(var(--heroui-primary));
+  font-weight: 600;
+  letter-spacing: .01em;
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-primary) / .20);
+}
+a[class~="bg-primary/20"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  width: 3px;
+  height: 58%;
+  border-radius: 0 99px 99px 0;
+  background: hsl(var(--heroui-primary));
+  box-shadow: 0 0 10px 1px hsl(var(--heroui-primary) / .55);
+}
+a[class~="bg-primary/20"] > svg {
+  filter: drop-shadow(0 0 6px hsl(var(--heroui-primary) / .40));
+}
+
+/* playlist cover thumbs in the sidebar */
+div[class~="relative"][class~="flex"][class~="h-full"][class~="w-full"] > a > span:first-child {
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px hsl(var(--heroui-foreground) / .10), 0 4px 12px -6px hsl(30 10% 4% / .8);
+  transition: box-shadow .2s ease, translate .2s ease;
+}
+div[class~="relative"][class~="flex"][class~="h-full"][class~="w-full"] > a:hover > span:first-child {
+  box-shadow: 0 0 0 1px hsl(var(--heroui-primary) / .45), 0 8px 20px -8px hsl(30 10% 4% / .9);
+  translate: 1px -1px;
+}
+
+/* sidebar section captions */
+div[class~="justify-between"][class~="text-sm"][class~="text-zinc-500"] {
+  color: hsl(var(--heroui-foreground) / .45);
+  letter-spacing: .04em;
+  font-size: .8125rem;
+  padding-block: .35rem;
+}
+
+/* ---------------------------------------------------------------------------
+   5. Top bar + search
+   ------------------------------------------------------------------------ */
+div[class~="h-16"][class~="flex-none"] {
+  position: relative;
+  z-index: 20;
+  background: linear-gradient(180deg, hsl(var(--heroui-background) / .94), hsl(var(--heroui-background) / .74));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 -1px 0 0 hsl(var(--heroui-foreground) / .07);
+}
+.light div[class~="h-16"][class~="flex-none"] {
+  background: linear-gradient(180deg, hsl(42 31% 96%) 55%, hsl(42 31% 96% / .93));
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+
+div[class~="w-[280px]"] {
+  width: 300px;
+}
+div[class~="w-[280px]"] div[class~="shadow-xs"] {
+  border-radius: 999px;
+  background-color: hsl(var(--heroui-foreground) / .07);
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--heroui-foreground) / .08),
+    0 2px 10px -6px hsl(30 10% 4% / .7);
+  transition: box-shadow .2s ease, background-color .2s ease;
+}
+div[class~="w-[280px]"] div[class~="shadow-xs"]:focus-within {
+  background-color: hsl(var(--heroui-foreground) / .10);
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--heroui-primary) / .55),
+    0 0 0 3px hsl(var(--heroui-primary) / .16),
+    0 6px 18px -8px hsl(30 10% 4% / .8);
+}
+div[class~="w-[280px]"] input {
+  font-size: .875rem;
+  letter-spacing: .01em;
+}
+
+/* ---------------------------------------------------------------------------
+   6. Page heading
+   ------------------------------------------------------------------------ */
+div[class~="h-full"][class~="w-full"][class~="px-4"] > *:first-child {
+  margin-top: .75rem;
+}
+h1 {
+  font-family: var(--biu-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+  color: hsl(var(--heroui-foreground));
+}
+div[class*="text-3xl"],
+div[class*="text-2xl"] {
+  font-family: var(--biu-serif);
+  letter-spacing: -.01em;
+  font-weight: 600;
+  color: hsl(var(--heroui-foreground));
+}
+
+/* ---------------------------------------------------------------------------
+   7. List header + rows
+   ------------------------------------------------------------------------ */
+div[class~="border-divider"][class*="grid-cols-"],
+div[class~="text-foreground-500"][class*="grid-cols-"]:not(:has([class~="tabular-nums"])) {
+  color: hsl(var(--heroui-foreground) / .48);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  border-bottom-color: hsl(var(--heroui-foreground) / .10);
+  padding-block: .25rem;
+}
+
+div[class~="relative"]:has(> [class*="grid-cols-"]) {
+  border-radius: 12px;
+  margin-inline: -10px;
+  padding-inline: 10px;
+  transition:
+    background-color .16s cubic-bezier(.4, 0, .2, 1),
+    box-shadow .16s cubic-bezier(.4, 0, .2, 1);
+}
+div[class~="relative"]:has(> [class*="grid-cols-"]):hover {
+  background-color: hsl(var(--heroui-foreground) / .055);
+  box-shadow: 0 6px 20px -14px hsl(30 10% 4% / .9);
+}
+.light div[class~="relative"]:has(> [class*="grid-cols-"]):hover {
+  background-color: hsl(var(--heroui-foreground) / .045);
+  box-shadow: 0 2px 8px -6px hsl(36 20% 18% / .30);
+}
+div[class~="relative"]:has(> [class*="grid-cols-"]):hover [class~="text-foreground-500"][class~="min-w-8"] {
+  color: hsl(var(--heroui-primary));
+  font-weight: 600;
+}
+
+div[class*="grid-cols-"] > [class~="text-foreground-500"] {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+
+div[class~="flex"][class~="min-w-0"][class~="items-center"][class~="overflow-hidden"] > div[class~="min-w-0"] {
+  line-height: 1.35;
+}
+div[class~="min-w-0"] > div[class~="truncate"] {
+  transition: color .16s ease;
+}
+
+div[class~="relative"]:has(> [class*="grid-cols-"]) div[class~="justify-end"] button {
+  color: hsl(var(--heroui-foreground) / .42);
+  border-radius: 999px;
+  transition: color .16s ease, background-color .16s ease, scale .16s ease;
+}
+div[class~="relative"]:has(> [class*="grid-cols-"]):hover div[class~="justify-end"] button {
+  color: hsl(var(--heroui-foreground) / .85);
+  background-color: hsl(var(--heroui-foreground) / .10);
+}
+div[class~="relative"]:has(> [class*="grid-cols-"]) div[class~="justify-end"] button:hover {
+  color: hsl(var(--heroui-primary));
+  scale: 1.06;
+}
+
+div[class~="relative"]:has(> [class*="grid-cols-"]) img {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px hsl(var(--heroui-foreground) / .10);
+  transition: box-shadow .2s ease, transform .2s cubic-bezier(.4, 0, .2, 1);
+}
+div[class~="relative"]:has(> [class*="grid-cols-"]):hover img {
+  box-shadow: 0 0 0 1px hsl(var(--heroui-primary) / .40), 0 8px 20px -10px hsl(30 10% 4% / .95);
+  transform: scale(1.04);
+}
+
+div[class~="text-center"] svg,
+div[class~="text-center"] [class*="rounded-full"] {
+  opacity: .5;
+}
+
+/* ---------------------------------------------------------------------------
+   8. Tabs
+   ------------------------------------------------------------------------ */
+button[data-slot="tab"] {
+  transition: color .2s ease, font-weight .2s ease;
+}
+button[data-slot="tab"][data-selected="true"] {
+  color: hsl(var(--heroui-foreground));
+  font-weight: 600;
+}
+button[data-slot="tab"][data-selected="true"] svg {
+  color: hsl(var(--heroui-primary));
+}
+span[class*="will-change"][class*="bg-background"] {
+  background-image: linear-gradient(180deg, hsl(var(--heroui-primary) / .20), hsl(var(--heroui-primary) / .10));
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--heroui-primary) / .26),
+    0 4px 14px -8px hsl(30 10% 4% / .9);
+  border-radius: 999px;
+}
+
+/* ---------------------------------------------------------------------------
+   9. HeroUI primitives
+   ------------------------------------------------------------------------ */
+div[class~="rounded-medium"][class~="shadow-xs"],
+div[class~="rounded-medium"][class~="shadow-sm"] {
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--heroui-foreground) / .10),
+    0 2px 8px -6px hsl(30 10% 4% / .8);
+  transition: box-shadow .2s ease, background-color .2s ease;
+}
+div[class~="rounded-medium"][class~="shadow-xs"]:focus-within,
+div[class~="rounded-medium"][class~="shadow-sm"]:focus-within {
+  box-shadow:
+    inset 0 0 0 1px hsl(var(--heroui-primary) / .55),
+    0 0 0 3px hsl(var(--heroui-primary) / .15);
+}
+
+div[class~="bg-content2"][class~="rounded-medium"],
+div[class~="bg-content1"][class~="rounded-medium"] {
+  border-radius: 16px;
+  box-shadow: var(--heroui-box-shadow-large);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+button[class~="bg-default"]:not([class~="bg-primary"]) {
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-foreground) / .09);
+  transition:
+    background-color .16s ease,
+    box-shadow .2s ease,
+    translate .16s ease;
+}
+button[class~="bg-default"]:not([class~="bg-primary"]):hover {
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-foreground) / .16);
+  background-color: hsl(var(--heroui-foreground) / .12);
+}
+
+div[class~="rounded-medium"][class~="bg-default"] {
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-foreground) / .07);
+}
+
+/* ---------------------------------------------------------------------------
+   10. Buttons
+   ------------------------------------------------------------------------ */
+button[class~="inline-flex"][class~="justify-center"] {
+  transition:
+    background-color .16s ease,
+    color .16s ease,
+    box-shadow .2s ease,
+    translate .16s ease;
+}
+
+/* primary CTA — the brand orange, on the warm ground */
+button[class~="bg-primary"] {
+  background-image: linear-gradient(135deg, hsl(14.8 63.1% 59.6%), hsl(14.8 58% 48%));
+  color: hsl(30 3.3% 11.8%);
+  font-weight: 700;
+  letter-spacing: .01em;
+  box-shadow:
+    0 6px 18px -8px hsl(14.8 63.1% 59.6% / .45),
+    inset 0 0 0 1px hsl(0 0% 100% / .14);
+}
+button[class~="bg-primary"]:hover {
+  translate: 0 -1px;
+  box-shadow:
+    0 10px 26px -8px hsl(14.8 63.1% 59.6% / .55),
+    inset 0 0 0 1px hsl(0 0% 100% / .20);
+}
+/* light mode: the brand orange is too light to carry white text */
+.light button[class~="bg-primary"] {
+  background-image: linear-gradient(135deg, hsl(14.9 58.6% 44.5%), hsl(14.9 55% 38%));
+  color: hsl(48 33.3% 97.1%);
+  box-shadow:
+    0 6px 18px -8px hsl(14.9 58.6% 44.5% / .45),
+    inset 0 0 0 1px hsl(0 0% 100% / .16);
+}
+
+button[data-slot="button"][class~="is-icon"] {
+  border-radius: 999px;
+  transition:
+    background-color .16s ease,
+    color .16s ease,
+    scale .16s ease;
+}
+button[data-slot="button"][class~="is-icon"]:hover {
+  background-color: hsl(var(--heroui-foreground) / .10);
+  color: hsl(var(--heroui-primary));
+}
+
+/* ---------------------------------------------------------------------------
+   11. Player bar
+   ------------------------------------------------------------------------ */
+div[class~="h-[88px]"] {
+  position: relative;
+  z-index: 50;
+  box-shadow:
+    0 -1px 0 0 hsl(var(--heroui-foreground) / .07),
+    0 -24px 60px -30px hsl(30 10% 4% / .95);
+  background: linear-gradient(180deg, hsl(var(--heroui-background) / .84), hsl(var(--heroui-background) / .97));
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+}
+div[class~="h-[88px]"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, hsl(var(--heroui-primary) / .55) 30%, hsl(33.5 68.7% 61.2% / .30) 60%, transparent);
+}
+
+div[class~="h-[88px]"] div[class~="relative"][class~="rounded-md"][class~="flex-none"] {
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px hsl(var(--heroui-foreground) / .12),
+    0 10px 26px -12px hsl(30 10% 4% / .95);
+  transition: transform .22s cubic-bezier(.4, 0, .2, 1), box-shadow .22s ease;
+}
+div[class~="h-[88px]"] div[class~="relative"][class~="rounded-md"][class~="flex-none"]:hover {
+  transform: scale(1.04);
+  box-shadow:
+    0 0 0 1px hsl(var(--heroui-primary) / .35),
+    0 14px 32px -12px hsl(30 10% 4% / 1);
+}
+
+div[class~="h-[88px]"] span[class~="truncate"][class~="cursor-pointer"] {
+  transition: color .16s ease;
+}
+div[class~="h-[88px]"] span[class~="truncate"][class~="cursor-pointer"]:hover {
+  color: hsl(var(--heroui-primary));
+}
+div[class~="h-[88px]"] span[class~="text-foreground-500"] {
+  color: hsl(var(--heroui-foreground) / .5);
+}
+
+div[class~="h-[88px]"] div[class~="justify-center"][class~="space-x-6"] > button {
+  border-radius: 999px;
+  transition:
+    background-color .16s ease,
+    color .16s ease,
+    scale .16s cubic-bezier(.4, 0, .2, 1);
+}
+div[class~="h-[88px]"] div[class~="justify-center"][class~="space-x-6"] > button:hover {
+  background-color: hsl(var(--heroui-foreground) / .12);
+  color: hsl(var(--heroui-primary));
+  scale: 1.08;
+}
+
+div[class~="h-[88px]"] div[class~="rounded-full"][class~="bg-default-300/50"] {
+  background-color: hsl(var(--heroui-foreground) / .16);
+  height: 4px;
+  box-shadow: inset 0 0 0 1px hsl(30 10% 4% / .18);
+  transition: height .18s ease;
+}
+div[class~="h-[88px]"] div[class~="rounded-full"][class~="bg-default-300/50"]:hover {
+  height: 6px;
+}
+div[class~="h-[88px]"] div[class~="h-full"][class~="absolute"][class~="bg-foreground"] {
+  background-image: linear-gradient(90deg, hsl(14.8 63.1% 59.6%), hsl(33.5 68.7% 55%));
+  border-radius: 999px;
+  box-shadow: 0 0 12px hsl(14.8 63.1% 59.6% / .40);
+}
+div[class~="h-[88px]"] div[class~="before:rounded-full"][class~="after:bg-background"] {
+  transition: scale .16s ease;
+}
+div[class~="h-[88px]"] div[class~="before:rounded-full"][class~="after:bg-background"]:hover {
+  scale: 1.12;
+}
+
+div[class~="h-[88px]"] div[class~="opacity-70"] {
+  opacity: .6;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+}
+
+/* ---------------------------------------------------------------------------
+   12. Scrollbars
+   ------------------------------------------------------------------------ */
+.os-scrollbar {
+  --os-size: 9px;
+  --os-track-bg: transparent;
+  --os-track-bg-hover: transparent;
+  --os-track-bg-active: transparent;
+  --os-track-border: transparent;
+  --os-handle-bg: hsl(var(--heroui-foreground) / .22);
+  --os-handle-bg-hover: hsl(var(--heroui-foreground) / .34);
+  --os-handle-bg-active: hsl(var(--heroui-primary) / .6);
+  --os-handle-border: transparent;
+  --os-handle-border-hover: transparent;
+  --os-handle-border-radius: 99px;
+  --os-handle-min-size: 36px;
+  --os-handle-max-size: 120px;
+  --os-handle-perpendicular-size: 9px;
+  --os-handle-perpendicular-size-hover: 11px;
+  --os-padding-perpendicular: 2px;
+}
+.os-scrollbar-handle {
+  background-color: hsl(var(--heroui-foreground) / .20);
+  transition: background-color .2s ease;
+}
+.os-scrollbar:hover .os-scrollbar-handle {
+  background-color: hsl(var(--heroui-foreground) / .32);
+}
+.os-scrollbar-handle:hover {
+  background-color: hsl(var(--heroui-primary) / .55) !important;
+}
+
+/* ---------------------------------------------------------------------------
+   13. Focus visibility
+   ------------------------------------------------------------------------ */
+:focus-visible {
+  outline: 2px solid hsl(var(--heroui-primary) / .75);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ---------------------------------------------------------------------------
+   13. 网易云推荐页
+   ------------------------------------------------------------------------ */
+.nx-page {
+  color: hsl(var(--heroui-foreground));
+}
+
+.nx-title {
+  font-family: var(--biu-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+}
+
+.nx-user {
+  color: hsl(var(--heroui-foreground) / .75);
+}
+
+.nx-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px hsl(var(--heroui-foreground) / .12);
+}
+
+.nx-primary-btn,
+.nx-ghost-btn {
+  font-size: .8125rem;
+  font-weight: 500;
+  line-height: 1;
+  padding: .5rem .875rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color .16s ease,
+    color .16s ease,
+    box-shadow .2s ease,
+    translate .16s ease,
+    opacity .16s ease;
+}
+
+.nx-primary-btn {
+  background-image: linear-gradient(135deg, hsl(14.8 63.1% 59.6%), hsl(14.8 58% 48%));
+  color: hsl(30 3.3% 11.8%);
+  box-shadow:
+    0 6px 18px -8px hsl(14.8 63.1% 59.6% / .5),
+    inset 0 0 0 1px hsl(0 0% 100% / .14);
+}
+
+.nx-primary-btn:hover:not(:disabled) {
+  translate: 0 -1px;
+  box-shadow:
+    0 10px 26px -8px hsl(14.8 63.1% 59.6% / .6),
+    inset 0 0 0 1px hsl(0 0% 100% / .2);
+}
+
+.nx-ghost-btn {
+  background-color: hsl(var(--heroui-foreground) / .08);
+  color: hsl(var(--heroui-foreground) / .8);
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-foreground) / .1);
+}
+
+.nx-ghost-btn:hover:not(:disabled) {
+  background-color: hsl(var(--heroui-foreground) / .14);
+  color: hsl(var(--heroui-foreground));
+}
+
+.nx-primary-btn:disabled,
+.nx-ghost-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.nx-tabs {
+  padding: 3px;
+  border-radius: 999px;
+  background-color: hsl(var(--heroui-foreground) / .06);
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-foreground) / .07);
+}
+
+.nx-tab {
+  font-size: .8125rem;
+  font-weight: 500;
+  padding: .375rem .875rem;
+  border-radius: 999px;
+  cursor: pointer;
+  color: hsl(var(--heroui-foreground) / .6);
+  transition:
+    background-color .18s ease,
+    color .18s ease,
+    box-shadow .18s ease;
+}
+
+.nx-tab:hover {
+  color: hsl(var(--heroui-foreground) / .9);
+}
+
+.nx-tab.is-active {
+  color: hsl(var(--heroui-foreground));
+  background-image: linear-gradient(180deg, hsl(var(--heroui-primary) / .22), hsl(var(--heroui-primary) / .1));
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-primary) / .28);
+}
+
+.nx-status {
+  font-size: .8125rem;
+  color: hsl(var(--heroui-foreground) / .55);
+}
+
+.nx-status.is-error {
+  color: hsl(var(--heroui-danger) / .95);
+}
+
+.nx-list {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.nx-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 880px;
+}
+
+.nx-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  transition:
+    background-color .16s cubic-bezier(.4, 0, .2, 1),
+    box-shadow .16s cubic-bezier(.4, 0, .2, 1);
+}
+
+.nx-row:hover {
+  background-color: hsl(var(--heroui-foreground) / .055);
+  box-shadow: 0 6px 20px -14px hsl(30 10% 4% / .9);
+}
+
+.nx-cover {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+  background-color: hsl(var(--heroui-default));
+  box-shadow:
+    0 0 0 1px hsl(var(--heroui-foreground) / .1),
+    0 4px 12px -8px hsl(30 10% 4% / .9);
+  transition: box-shadow .2s ease, transform .2s cubic-bezier(.4, 0, .2, 1);
+}
+
+.nx-row:hover .nx-cover {
+  box-shadow:
+    0 0 0 1px hsl(var(--heroui-primary) / .4),
+    0 8px 20px -10px hsl(30 10% 4% / .95);
+  transform: scale(1.04);
+}
+
+.nx-song {
+  font-size: .9375rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.nx-meta {
+  font-size: .75rem;
+  color: hsl(var(--heroui-foreground) / .5);
+  margin-top: 2px;
+}
+
+.nx-hit {
+  font-size: .8125rem;
+  color: hsl(var(--heroui-foreground) / .72);
+  margin-top: 4px;
+}
+
+.nx-hit-up,
+.nx-hit-dur {
+  color: hsl(var(--heroui-foreground) / .42);
+}
+
+.nx-play {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  cursor: pointer;
+  font-size: .75rem;
+  color: hsl(30 3.3% 11.8%);
+  background-image: linear-gradient(135deg, hsl(14.8 63.1% 59.6%), hsl(14.8 58% 48%));
+  box-shadow: 0 4px 14px -6px hsl(14.8 63.1% 59.6% / .6);
+  transition: translate .16s ease, box-shadow .2s ease, scale .16s ease;
+}
+
+.nx-play:hover {
+  translate: 0 -1px;
+  scale: 1.06;
+  box-shadow: 0 8px 20px -6px hsl(14.8 63.1% 59.6% / .7);
+}
+
+.nx-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  font-size: .875rem;
+  color: hsl(var(--heroui-foreground) / .4);
+}
+
+/* ---------------------------------------------------------------------------
+   14. Motion preferences
+   ------------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

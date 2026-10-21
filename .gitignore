@@ -1,0 +1,19 @@
+# build outputs — rebuild with build/asar-pack.js
+*.asar
+out/
+asar/
+app/
+nsis/
+.accept/
+accept/
+
+# node
+node_modules/
+*.log
+
+# editors / os
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+COMMIT_MSG.txt
