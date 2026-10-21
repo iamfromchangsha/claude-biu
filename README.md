@@ -19,11 +19,15 @@
 
 ## 截图
 
-| 首页 | 网易推荐页 | 浅色主题 |
-|---|---|---|
-| ![home](docs/after-home.png) | ![netease](docs/after-netease.png) | ![light](docs/after-light.png) |
+| 首页 | 网易推荐页 | 设置页 | 浅色主题 |
+|---|---|---|---|
+| ![home](docs/after-home.png) | ![netease](docs/after-netease.png) | ![settings](docs/after-settings.png) | ![light](docs/after-light.png) |
 
-改造前：
+新图标（侧边栏 / 窗口 / 托盘）：
+
+![icon](icon/claude-icon.png)
+
+改造前（原版 Biu）：
 
 ![before](docs/before.png)
 
