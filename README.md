@@ -144,9 +144,26 @@ node build/build-netease.js <workDir>
 node build/asar-pack.js <asarDir> <out.asar> <original-app.asar>
 ```
 
-所有脚本**幂等**，可以重复执行。`asar-pack.js` 不依赖任何第三方包，并且打包后会做
-往返完整性校验：14,811 个 in-asar 载荷 sha256 全等，20 个 `unpacked` 条目按设计留在
+`<workDir>` 的布局：
+
+```
+<workDir>/
+  asar/                 解开的 app.asar（脚本改这里）
+  icon/                 成品图标
+  src/                  netease.mjs + netease-page.js（脚本会复制进 asar/）
+  beautify.css          主题层
+  resources/app.asar    原始包（只用来读 unpacked 标记）
+```
+
+所有脚本**幂等**，可以重复执行；对**旧版本打过补丁**的树也能跑，会把旧的 netease
+通道块替换成新的而不是追加一份。
+
+`asar-pack.js` 不依赖任何第三方包，并且打包后会做往返完整性校验：
+14,813 个 in-asar 载荷 sha256 全等，20 个 `unpacked` 条目按设计留在
 `app.asar.unpacked`。
+
+> 从官方原始包走完整流程，产出的 `app.asar` 与本仓库交付的成品 **sha256 完全一致**，
+> 也就是说这套补丁是可复现的。
 
 ### 图标管线
 
@@ -200,6 +217,13 @@ docs/                   截图
   取封面只剩 `/api/v1/song/detail` 可用。补不到封面时 UI 上是灰色空占位块，不报错。
 * **权重再高也会被单分支吃满**：同艺人 50 分会把风格 20 / 合作者 26 全挤掉，
   多路扩展必须**按分支设配额**，否则「分层推荐」只剩一层。
+* **`app.getPath()` 没有 `'resources'` 这个名字**，会抛 `Failed to get 'resources' path`。
+  resources 目录要从 `path.dirname(app.getAppPath())` 推（app.asar 就在它下面）。
+  这条让「停用自动更新」曾经**完全失效** —— 代码在，异常被 catch 吞了。
+* **脚本里的硬编码路径最会骗人**：`route-surgery.cjs` 曾把目标写死成某个本地目录，
+  于是它改的是**别的树**，却照样打印 "verified"。构建脚本必须只认传进来的参数。
+* **`Array.from(mapper)` 的 mapper 是同步执行的**：共享游标必须在创建 worker
+  **之前**归零，写在后面会把游标重置回去，前几条被重复处理。
 
 ---
 

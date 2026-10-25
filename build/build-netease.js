@@ -4,16 +4,33 @@
 //  preload.cjs   – expose the netease API to the renderer
 //  bundle        – sidebar entry + the route (initialises window.__BIU__)
 //  index.html    – load the page module before the app bundle
+//  netease.mjs   – the main-process module (copied from src/)
+//  netease-page.js – the page component (copied from src/)
 //
 // Every patch is idempotent: re-running on an already-patched tree is a no-op.
+// Re-running on a tree patched by an older version *upgrades* it (the netease
+// channel block is rewritten, not appended, so channels never duplicate).
 //
 // usage: node build-netease.js <workDir>
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const work = process.argv[2];
 if (!work) { console.error('usage: node build-netease.js <workDir>'); process.exit(1); }
 const asar = path.join(work, 'asar');
+
+// The repo layout is build/build-netease.js + src/, but the shipped delivery
+// folder has both at the top level. Look in both places.
+function findUp(name) {
+  const cands = [
+    path.join(__dirname, '..', name),   // repo layout: <root>/build/../<name>
+    path.join(__dirname, name),          // delivery layout: <root>/<name>
+    path.join(work, name),
+  ];
+  for (const c of cands) if (fs.existsSync(c)) return c;
+  return null;
+}
 
 function must(c, m) { if (!c) { console.error('[netease] FAILED: ' + m); process.exit(1); } }
 function patch(file, label, fn, already) {
@@ -23,6 +40,28 @@ function patch(file, label, fn, already) {
   must(after !== before, label + ': pattern not found');
   fs.writeFileSync(file, after, 'utf8');
   console.log('  patched  ' + label);
+}
+
+// Always run the rewrite and report whether it changed anything. Used where the
+// operation is idempotent on its own: skipping it based on a "does it look
+// done" probe would leave a tree patched by an older version unrepaired.
+function rewrite(file, label, fn) {
+  const before = fs.readFileSync(file, 'utf8');
+  const after = fn(before);
+  if (after === before) { console.log('  already  ' + label); return; }
+  fs.writeFileSync(file, after, 'utf8');
+  console.log('  patched  ' + label);
+}
+
+// Replace an existing block if present, otherwise insert it after the anchor.
+// Appending blindly would duplicate the block on a tree patched by an older
+// version of this script (which shipped fewer channels).
+// NB: `block` already carries its own leading newline.
+function upsertBlock(s, anchor, block, what) {
+  const existing = new RegExp('\n  ' + what + ': \\{[^}]*\\},');
+  if (existing.test(s)) return s.replace(existing, block);
+  must(s.includes(anchor), what + ' anchor not found');
+  return s.replace(anchor, anchor + block);
 }
 
 /* --------------------------------------------------------------- main.mjs */
@@ -41,7 +80,9 @@ const NETEASE_CHANNEL = `
     recommend: "netease:recommend",
     fm: "netease:fm",
     login: "netease:login",
-    logout: "netease:logout"
+    logout: "netease:logout",
+    search: "netease:search",
+    songDetail: "netease:song-detail"
   },`;
 
 const LYRICS_CHANNEL = `  lyrics: {
@@ -50,10 +91,10 @@ const LYRICS_CHANNEL = `  lyrics: {
     searchLrclib: "lyrics:lrclib-search"
   },`;
 
-patch(mainMjs, 'main.mjs: channel group', (s) => {
+rewrite(mainMjs, 'main.mjs: channel group', (s) => {
   must(s.includes(LYRICS_CHANNEL), 'lyrics channel block not found');
-  return s.replace(LYRICS_CHANNEL, LYRICS_CHANNEL + NETEASE_CHANNEL);
-}, (s) => s.includes('account: "netease:account"'));
+  return upsertBlock(s, LYRICS_CHANNEL, NETEASE_CHANNEL, 'netease');
+});
 
 patch(mainMjs, 'main.mjs: register handlers', (s) => {
   const a = '  registerCookieIpcHandlers();';
@@ -65,21 +106,32 @@ patch(mainMjs, 'main.mjs: register handlers', (s) => {
 console.log('[netease] preload');
 const preload = path.join(asar, '.electron', 'preload.cjs');
 
-patch(preload, 'preload: channel group', (s) => {
+rewrite(preload, 'preload: channel group', (s) => {
   must(s.includes(LYRICS_CHANNEL), 'lyrics channel block not found');
-  return s.replace(LYRICS_CHANNEL, LYRICS_CHANNEL + NETEASE_CHANNEL);
-}, (s) => s.includes('account: "netease:account"'));
+  return upsertBlock(s, LYRICS_CHANNEL, NETEASE_CHANNEL, 'netease');
+});
 
-patch(preload, 'preload: api methods', (s) => {
-  const a = '  searchLrclibLyrics: (params) => electron.ipcRenderer.invoke(channel.lyrics.searchLrclib, params),';
-  must(s.includes(a), 'api anchor not found');
-  return s.replace(a, a + `
-  neteaseAccount: () => electron.ipcRenderer.invoke(channel.netease.account),
-  neteaseRecommend: () => electron.ipcRenderer.invoke(channel.netease.recommend),
-  neteaseFm: () => electron.ipcRenderer.invoke(channel.netease.fm),
-  neteaseLogin: () => electron.ipcRenderer.invoke(channel.netease.login),
-  neteaseLogout: () => electron.ipcRenderer.invoke(channel.netease.logout),`);
-}, (s) => s.includes('neteaseLogout:'));
+rewrite(preload, 'preload: api methods', (s) => {
+  const anchor = '  searchLrclibLyrics: (params) => electron.ipcRenderer.invoke(channel.lyrics.searchLrclib, params),';
+  must(s.includes(anchor), 'api anchor not found');
+  const api = [
+    '  neteaseAccount: () => electron.ipcRenderer.invoke(channel.netease.account),',
+    '  neteaseRecommend: () => electron.ipcRenderer.invoke(channel.netease.recommend),',
+    '  neteaseFm: () => electron.ipcRenderer.invoke(channel.netease.fm),',
+    '  neteaseLogin: () => electron.ipcRenderer.invoke(channel.netease.login),',
+    '  neteaseLogout: () => electron.ipcRenderer.invoke(channel.netease.logout),',
+    '  neteaseSearch: (params) => electron.ipcRenderer.invoke(channel.netease.search, params),',
+    '  neteaseSongDetail: (params) => electron.ipcRenderer.invoke(channel.netease.songDetail, params),',
+  ];
+  // Drop every previously-injected netease api line first, then insert the
+  // current set. Matching on the *old* method list would leave duplicates on a
+  // tree patched by an earlier version of this script.
+  const lines = s.split('\n').filter((l) => !/^\s+netease(Account|Recommend|Fm|Login|Logout|Search|SongDetail):/.test(l));
+  const at = lines.findIndex((l) => l.includes('searchLrclibLyrics:'));
+  must(at >= 0, 'api anchor not found');
+  lines.splice(at + 1, 0, ...api);
+  return lines.join('\n');
+});
 
 /* ----------------------------------------------------------------- bundle */
 console.log('[netease] renderer bundle');
@@ -110,7 +162,9 @@ const BIU = 'window.__BIU__={jsx:l.jsx,jsxs:l.jsxs,useState:n.useState,useEffect
 // module — splicing into it by hand is error-prone, so route-surgery.cjs does a
 // depth-aware split, inserts the entry and verifies every original element
 // survived byte-for-byte.
-execFileSync(process.execPath, [path.join(work, 'route-surgery.cjs')], { stdio: 'inherit' });
+const surgery = findUp('route-surgery.cjs');
+must(surgery, 'route-surgery.cjs not found (looked next to the script and in the work dir)');
+execFileSync(process.execPath, [surgery, work], { stdio: 'inherit' });
 
 /* -------------------------------------------------------------- index.html */
 console.log('[netease] html shell');
@@ -120,5 +174,26 @@ patch(indexHtml, 'html: load the page module', (s) => {
   must(s.includes(a), 'app bundle script tag not found');
   return s.replace(a, '<script defer src="./static/js/netease-page.js"></script>' + a);
 }, (s) => s.includes('netease-page.js'));
+
+/* ------------------------------------------------------------ source files */
+// The patches above only insert references. The two new source files have to be
+// copied into the tree, otherwise the packaged app references a module that
+// isn't there.
+console.log('[netease] source files');
+const srcDir = findUp('src');
+must(srcDir, 'src/ not found (looked next to the script and in the work dir)');
+const SOURCES = [
+  [path.join(srcDir, 'netease.mjs'), path.join(asar, '.electron', 'netease.mjs')],
+  [path.join(srcDir, 'netease-page.js'), path.join(asar, 'dist', 'web', 'static', 'js', 'netease-page.js')],
+];
+for (const [from, to] of SOURCES) {
+  must(fs.existsSync(from), 'source file missing: ' + from);
+  const same = fs.existsSync(to) &&
+    fs.readFileSync(from).equals(fs.readFileSync(to));
+  if (same) { console.log('  already  ' + path.basename(to)); continue; }
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(from, to);
+  console.log('  copied   ' + path.relative(asar, to));
+}
 
 console.log('[netease] ok');

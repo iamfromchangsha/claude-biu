@@ -1,10 +1,31 @@
 ﻿// Insert the netease route into the bundled route array, with verification:
 // after the rebuild the array is re-split and every element except the new one
 // must be byte-identical to the original.
+//
+// usage: node route-surgery.cjs [workDir|bundleFile]
+//   workDir     -> <workDir>/asar/dist/web/static/js/index.fd3c5efe.js
+//   bundleFile  -> that exact file
+// With no argument it falls back to the tree next to this script, which is the
+// layout of the build/ directory in the repo.
+//
+// NB: the target must NOT be hardcoded. A hardcoded path silently edits some
+// other tree and still reports "verified", which looks like it worked.
 const fs = require('fs');
+const path = require('path');
 
-const TREE = 'D:/minimax/coder/biu-ui/asar/dist/web/static/js/index.fd3c5efe.js';
-const PACKED = 'D:/minimax/coder/biu-ui/out/app.netease.asar';
+const arg = process.argv[2];
+const DEFAULT_TREE = path.join(__dirname, '..', 'asar', 'dist', 'web', 'static', 'js', 'index.fd3c5efe.js');
+const TREE = !arg
+  ? DEFAULT_TREE
+  : (fs.existsSync(arg) && fs.statSync(arg).isDirectory()
+      ? path.join(arg, 'asar', 'dist', 'web', 'static', 'js', 'index.fd3c5efe.js')
+      : arg);
+
+if (!fs.existsSync(TREE)) {
+  console.error('FAILED: bundle not found: ' + TREE);
+  process.exit(1);
+}
+console.log('target bundle:', TREE);
 
 const BIU = 'window.__BIU__={jsx:l.jsx,jsxs:l.jsxs,useState:n.useState,useEffect:n.useEffect,useCallback:n.useCallback,useRef:n.useRef,player:et,axios:f.AT,toast:c.$U}';
 

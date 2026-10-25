@@ -21,6 +21,19 @@ const indexHtml = path.join(dist, 'index.html');
 const mainMjs = path.join(asar, '.electron', 'main.mjs');
 const pkg = path.join(asar, 'package.json');
 
+// The repo layout is build/build-claude.js with asar-pack.js under build/,
+// but the shipped delivery folder keeps the scripts at the top level. Look in
+// both places so the documented build works either way.
+function findUp(name) {
+  const cands = [
+    path.join(__dirname, name),
+    path.join(__dirname, '..', name),
+    path.join(work, name),
+  ];
+  for (const c of cands) if (fs.existsSync(c)) return c;
+  return null;
+}
+
 function must(cond, msg) {
   if (!cond) { console.error('[build-claude] FAILED: ' + msg); process.exit(1); }
 }
@@ -92,6 +105,63 @@ patch(mainMjs, 'main: window / tray titles', (s) => {
   return out;
 }, (s) => s.includes('tray.setToolTip("Claude Biu")'));
 
+// Stop the official updater: a Biu release overwrites app.asar and wipes the
+// rebrand + skin. Creating resources/.electron/disable-updater re-enables it.
+//
+// NB: Electron's app.getPath() has no 'resources' name — it throws
+// "Failed to get 'resources' path". The resources dir is the parent of
+// app.getAppPath() (app.asar lives inside it).
+patch(mainMjs, 'main: disable auto-updater', (s) => {
+  const anchor = 'function setupAutoUpdater({ getMainWindow }) {';
+  must(s.includes(anchor), 'setupAutoUpdater() not found');
+  const helper = `// 换牌版默认停用自动更新：官方包会覆盖 app.asar，把界面美化冲掉。
+// 删除 resources\\.electron\\disable-updater 这个空文件即可恢复更新。
+//
+// 注意：Electron 的 app.getPath() 没有 'resources' 这个名字（会抛
+// "Failed to get 'resources' path"）。resources 目录要从 app.getAppPath()
+// 的父目录推出来：app.asar 就在 resources 下面。
+const getResourcesDir = () => {
+  try {
+    const dir = path.dirname(app.getAppPath());
+    if (path.basename(dir).toLowerCase() === "resources") return dir;
+  } catch { /* fall through to the exe-relative guess */ }
+  return path.join(path.dirname(app.getPath("exe")), "resources");
+};
+const isUpdaterDisabled = () => {
+  try {
+    return fs.existsSync(path.join(getResourcesDir(), ".electron", "disable-updater"));
+  } catch {
+    return false;
+  }
+};
+`;
+  let out = s.replace(anchor, helper + anchor);
+  const checkAnchor = '  autoUpdater.checkForUpdates();\n  checkForUpdatesInterval = setInterval(';
+  must(out.includes(checkAnchor), 'autoUpdater.checkForUpdates() call not found');
+  out = out.replace(checkAnchor, `  if (isUpdaterDisabled()) {
+    log.info("[updater] auto update disabled by resources\\\\.electron\\\\disable-updater");
+    return;
+  }
+` + checkAnchor);
+  const dlAnchor = '  ipcMain.handle(channel.app.downloadUpdate, async () => {\n    await autoUpdater.downloadUpdate();';
+  must(out.includes(dlAnchor), 'downloadUpdate handler not found');
+  out = out.replace(dlAnchor, `  ipcMain.handle(channel.app.downloadUpdate, async () => {
+    if (isUpdaterDisabled()) {
+      return { disabled: true, message: "自动更新已停用（界面美化版）：官方包会覆盖 app.asar。如需更新请手动替换 app.asar。" };
+    }
+    await autoUpdater.downloadUpdate();`);
+  // The renderer also asks for updates through the checkUpdate IPC — that path
+  // has to be guarded too, otherwise the app still phones home on every start.
+  const cuAnchor = '  ipcMain.handle(channel.app.checkUpdate, async () => {\n    try {';
+  must(out.includes(cuAnchor), 'checkUpdate handler not found');
+  out = out.replace(cuAnchor, `  ipcMain.handle(channel.app.checkUpdate, async () => {
+    if (isUpdaterDisabled()) {
+      return { isUpdateAvailable: false, disabled: true, message: "自动更新已停用（界面美化版）：官方包会覆盖 app.asar。如需更新请手动替换 app.asar。" };
+    }
+    try {`);
+  return out;
+}, (s) => s.includes('isUpdaterDisabled'));
+
 /* -------------------------------------------------------------- package */
 console.log('[build-claude] package metadata');
 patch(pkg, 'package: name / productName', (s) => {
@@ -146,5 +216,7 @@ for (const { dir, tag } of iconSets) {
 console.log('[build-claude] repacking asar');
 const outAsar = path.join(work, 'out', 'app.claude.asar');
 fs.mkdirSync(path.dirname(outAsar), { recursive: true });
-execFileSync(process.execPath, [path.join(work, 'asar-pack.js'), asar, outAsar, origAsar], { stdio: 'inherit' });
+const packer = findUp('asar-pack.js');
+must(packer, 'asar-pack.js not found (looked next to the script and in the work dir)');
+execFileSync(process.execPath, [packer, asar, outAsar, origAsar], { stdio: 'inherit' });
 console.log('[build-claude] wrote ' + outAsar);
