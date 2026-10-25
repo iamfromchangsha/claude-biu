@@ -830,7 +830,102 @@ div[class~="h-[88px]"] div[class~="opacity-70"] {
 }
 
 /* ---------------------------------------------------------------------------
-   14. Motion preferences
+   14. 收藏夹推荐：收藏夹选择器 + 推荐理由标签
+   ------------------------------------------------------------------------ */
+.nx-folders {
+  display: flex;
+  flex-direction: column;
+  gap: .625rem;
+  max-width: 880px;
+  padding-top: .125rem;
+}
+
+.nx-folder-group {
+  display: flex;
+  flex-direction: column;
+  gap: .375rem;
+}
+
+.nx-folder-label {
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: hsl(var(--heroui-foreground) / .42);
+}
+
+.nx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+
+.nx-chip {
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1;
+  padding: .375rem .625rem;
+  max-width: 13rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  color: hsl(var(--heroui-foreground) / .72);
+  background-color: hsl(var(--heroui-foreground) / .06);
+  box-shadow: inset 0 0 0 1px hsl(var(--heroui-foreground) / .09);
+  transition:
+    background-color .16s ease,
+    color .16s ease,
+    box-shadow .2s ease,
+    translate .16s ease;
+}
+
+.nx-chip:hover {
+  color: hsl(var(--heroui-foreground));
+  background-color: hsl(var(--heroui-foreground) / .12);
+}
+
+.nx-chip.is-active {
+  color: hsl(30 3.3% 11.8%);
+  background-image: linear-gradient(135deg, hsl(14.8 63.1% 59.6%), hsl(14.8 58% 48%));
+  box-shadow:
+    0 4px 14px -6px hsl(14.8 63.1% 59.6% / .55),
+    inset 0 0 0 1px hsl(0 0% 100% / .14);
+}
+
+/* 推荐理由标签：同一行的右侧，不挤压歌名 */
+.nx-tag {
+  flex: none;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .6875rem;
+  font-weight: 500;
+  line-height: 1;
+  padding: .3rem .5rem;
+  border-radius: 999px;
+}
+
+.nx-tag.is-artist {
+  color: hsl(14.8 63.1% 59.6%);
+  background-color: hsl(14.8 63.1% 59.6% / .14);
+  box-shadow: inset 0 0 0 1px hsl(14.8 63.1% 59.6% / .26);
+}
+
+.nx-tag.is-style {
+  color: hsl(141.41 55% 52%);
+  background-color: hsl(141.41 55% 52% / .13);
+  box-shadow: inset 0 0 0 1px hsl(141.41 55% 52% / .24);
+}
+
+.nx-tag.is-collab {
+  color: hsl(268 48% 66%);
+  background-color: hsl(268 48% 66% / .13);
+  box-shadow: inset 0 0 0 1px hsl(268 48% 66% / .24);
+}
+
+/* ---------------------------------------------------------------------------
+   15. Motion preferences
    ------------------------------------------------------------------------ */
 @media (prefers-reduced-motion: reduce) {
   *,

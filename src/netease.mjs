@@ -37,7 +37,7 @@ const normalizeSong = (s) => ({
     name: s.al?.name ?? s.album?.name ?? "",
     cover: (s.al?.picUrl ?? s.album?.picUrl ?? "").replace(/^http:\/\//, "https://"),
   },
-  duration: Number(s.duration ?? 0),
+  duration: Number(s.dt ?? s.duration ?? 0),
 });
 
 // 不同接口把歌曲列表放在不同位置：每日推荐可能是 result.dailySongs /
@@ -55,6 +55,43 @@ const pickList = (r) => {
   ];
   for (const c of candidates) if (Array.isArray(c)) return c;
   return [];
+};
+
+/* ------------------------------------------------------------------ 搜索 */
+
+// /api/search/get 命中率高且返回 artists / album，但不带封面；
+// 封面用 /api/song/detail 补（那个接口带 al.picUrl）。
+const neteaseSearch = async (keyword, limit = 20, offset = 0) => {
+  const r = await neteaseGet("/api/search/get", { s: keyword, type: "1", limit: String(limit), offset: String(offset) });
+  if (r?.code !== 200) return [];
+  return (r?.result?.songs || []).map(normalizeSong).filter((s) => s.name);
+};
+
+const neteaseSongDetail = async (ids) => {
+  const list = (ids || []).filter(Boolean);
+  if (!list.length) return [];
+  // 老版 /api/song/detail 已返回 405，/api/album/{id} 返回 -462；
+  // 只有 /api/v1/song/detail 还能用，且它带 al.picUrl（实测 50 个批量也没问题）。
+  const r = await neteaseGet("/api/v1/song/detail", { ids: JSON.stringify(list) });
+  if (r?.code !== 200 || !Array.isArray(r.songs)) return [];
+  return r.songs.map(normalizeSong);
+};
+
+// 补封面：按批取 song/detail（/api/v1/song/detail 实测可一次 50 个）
+const withCovers = async (songs) => {
+  const need = songs.filter((s) => s.id && !s.album.cover).slice(0, 50);
+  if (!need.length) return songs;
+  try {
+    const details = await neteaseSongDetail(need.map((s) => s.id));
+    const byId = new Map(details.map((d) => [d.id, d]));
+    return songs.map((s) => {
+      const d = byId.get(s.id);
+      if (!d) return s;
+      return { ...s, album: { name: d.album.name || s.album.name, cover: d.album.cover || s.album.cover } };
+    });
+  } catch {
+    return songs;
+  }
 };
 
 export function registerNeteaseIpc({ channel, getUserDataPath }) {
@@ -146,5 +183,26 @@ export function registerNeteaseIpc({ channel, getUserDataPath }) {
       await session.defaultSession.cookies.remove(".music.163.com", "MUSIC_U");
     } catch { /* nothing to remove */ }
     return { ok: true };
+  });
+
+  // 按关键词搜歌 —— 收藏夹推荐用它做「种子定位」和「同艺人扩展」
+  ipcMain.handle(channel.netease.search, async (_e, { keyword, limit } = {}) => {
+    const q = String(keyword || "").trim();
+    if (!q) return { ok: false, reason: "empty-keyword", songs: [] };
+    try {
+      const songs = await neteaseSearch(q, Math.min(30, Math.max(1, Number(limit) || 20)));
+      return { ok: true, songs: await withCovers(songs) };
+    } catch (e) {
+      return { ok: false, reason: String(e?.message || e), songs: [] };
+    }
+  });
+
+  // 批量补歌曲详情（封面 / 专辑 / 时长）
+  ipcMain.handle(channel.netease.songDetail, async (_e, { ids } = {}) => {
+    try {
+      return { ok: true, songs: await neteaseSongDetail(Array.isArray(ids) ? ids : []) };
+    } catch (e) {
+      return { ok: false, reason: String(e?.message || e), songs: [] };
+    }
   });
 }

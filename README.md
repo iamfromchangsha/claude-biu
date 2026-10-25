@@ -23,6 +23,12 @@
 |---|---|---|---|
 | ![home](docs/after-home.png) | ![netease](docs/after-netease.png) | ![settings](docs/after-settings.png) | ![light](docs/after-light.png) |
 
+收藏夹推荐（选收藏夹 → 按你的口味扩展 → 逐条标注推荐理由）：
+
+| 收藏夹选择 | 推荐结果 | 三种推荐理由 |
+|---|---|---|
+| ![folders](docs/collection-folders.png) | ![collection-result](docs/collection-result.png) | ![tags](docs/collection-tags.png) |
+
 新图标（侧边栏 / 窗口 / 托盘）：
 
 ![icon](icon/claude-icon.png)
@@ -66,6 +72,39 @@ player.getState().playList(items)   ← 复用应用自己的播放器
 * 网易云的二维码登录接口已下线（`/api/login/qr/key` 返回 404），所以改成**打开网易云网页登录页**，
   登录后从 Chromium 的 cookie jar 里取 `MUSIC_U`。
 * 页面组件**未压缩**（`src/netease-page.js`），改起来很直接。
+
+### 3. 收藏夹推荐：按你收藏夹里的东西推荐
+
+「网易推荐」页第三个 tab。选一个 B 站收藏夹 → 把里面的视频标题还原成规范歌曲 →
+按你的口味往外扩一圈 → 每条都标注**为什么推给你**。
+
+```
+收藏夹（我创建的 / 我收藏的）
+   │  普通收藏夹 → /x/v3/fav/resource/ids  +  /x/v3/fav/resource/infos
+   │  合集(type=21) → /x/space/fav/season/list
+   ▼
+标题 → 规范歌曲：优先取《》里的歌名 → 网易云 /api/search/get → 就近匹配
+   │  （最多取前 40 个条目做种子）
+   ▼
+三层扩展，各自带配额：
+   │  同艺人   12 条   权重 50   按艺人名搜网易云再按 artistId 过滤
+   │  同合作者  6 条   权重 26   种子歌里的非主艺人
+   │  风格相近  6 条   权重 20   从歌名/专辑/B站原标题里抽风格词
+   ▼
+逐首在 B 站音乐区搜同名视频 → 命中即成一条推荐
+   ▼
+每条带理由标签：同艺人 · XXX / 同合作者 · XXX / 风格相近 · XXX
+```
+
+* **三层必须配额度**，否则同艺人（权重 50）会把风格（20）和合作者（26）全挤掉，
+  用户永远只看到一种推荐理由 —— 分层就白做了。
+* 收藏夹分「我创建的」「我收藏的」两组，后者大多是 UP 主的**合集**，
+  得走 `season/list`，用普通收藏夹的接口读会**静默返回空数组**（HTTP 200、code=0）。
+* 风格词同时从**歌名、专辑名和 B 站原始标题**里抽 —— 收藏夹标题里的
+  「纯音乐」「钢琴版」「Remix」往往比规范歌名更能说明风格。
+* 网易云 `/api/search/get` 不返回封面，用 `/api/v1/song/detail` 批量补
+  （老版 `/api/song/detail` 已返回 405，`/api/album/{id}` 已返回 -462）。
+* 播放复用应用自己的播放器：单曲点 ▶，`播放全部 (24)` 一次把整批塞进队列。
 
 ---
 
@@ -153,6 +192,14 @@ docs/                   截图
 * **Electron 里每个路由各自渲染整套外壳**（侧栏 / 顶栏 / 播放条），没有共享 layout，新路由必须复用。
 * **CDP 调试要挑对 target**：主窗口和迷你播放器是同一个 document 的两个 page target，
   按 viewport 面积挑最大的那个；迷你播放器在屏幕外，截图会一直挂到超时。
+* **React 组件的子节点不能当第三个参数传**：`jsx(type, props, child)` 的第三参是 `key`，
+  子节点会被当成 key 丢弃，页面直接白屏。必须写进 `props.children`。
+* **收藏夹内容接口按 `type` 分派**：普通收藏夹走 `resource/ids` + `resource/infos`，
+  **合集（type=21）走 `season/list`**。用错接口不报错，只是**静默返回空数组**。
+* **网易云老端点会悄悄失效**：`/api/song/detail` 已 405、`/api/album/{id}` 已 -462，
+  取封面只剩 `/api/v1/song/detail` 可用。补不到封面时 UI 上是灰色空占位块，不报错。
+* **权重再高也会被单分支吃满**：同艺人 50 分会把风格 20 / 合作者 26 全挤掉，
+  多路扩展必须**按分支设配额**，否则「分层推荐」只剩一层。
 
 ---
 
