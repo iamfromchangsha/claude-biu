@@ -29,7 +29,29 @@ console.log('target bundle:', TREE);
 
 const BIU = 'window.__BIU__={jsx:l.jsx,jsxs:l.jsxs,useState:n.useState,useEffect:n.useEffect,useCallback:n.useCallback,useRef:n.useRef,player:et,axios:f.AT,toast:c.$U}';
 
+// The app's own routes all render the same shell: a sidebar + top bar + the
+// page, the player bar, and — crucially — a row of GLOBAL OVERLAYS:
+//
+//   eJ  favourite-picker modal
+//   eZ  confirm modal
+//   al  download modal
+//   as  release-notes modal
+//   t7  playlist drawer
+//   t5  full-screen player  <-- this is where the lyrics page lives
+//
+// A route that renders only the shell has no lyrics page, no playlist drawer
+// and no download dialog. The netease route must carry the same overlays, so
+// mirror the home route's element structure exactly (ErrorBoundary included).
+const OVERLAYS =
+  '(0,l.jsx)(eJ,{}),' +
+  '(0,l.jsx)(eZ,{}),' +
+  '(0,l.jsx)(al,{}),' +
+  '(0,l.jsx)(as,{}),' +
+  '(0,l.jsx)(t7,{}),' +
+  '(0,l.jsx)(t5,{})';
+
 const SHELL =
+  '(0,l.jsxs)(eI.tH,{FallbackComponent:eV,resetKeys:[t.pathname],onError:(e,t)=>{g().error("[ErrorBoundary]",e,t)},children:[' +
   '(0,l.jsxs)("div",{className:"flex h-full flex-col",children:[' +
   '(0,l.jsxs)("div",{className:"flex min-h-0 w-full flex-1",children:[' +
   '(0,l.jsx)(sg,{}),' +
@@ -38,9 +60,11 @@ const SHELL =
   '(0,l.jsx)("div",{className:"min-h-0 flex-1 overflow-hidden",children:(0,l.jsx)(window.__NETEASE_PAGE__,{})})' +
   ']})]}),' +
   '(0,l.jsx)("div",{className:"relative z-50 h-[88px] w-full flex-none shadow-2xl",children:(0,l.jsx)(av,{})})' +
+  ']}),' +
+  OVERLAYS +
   ']})';
 
-const NEW_ELEMENT = '{path:"netease",element:(0,l.jsx)(()=>{' + BIU + ';return' + SHELL + '},{})}';
+const NEW_ELEMENT = '{path:"netease",element:(0,l.jsx)(()=>{let t=(0,r.zy)();' + BIU + ';return' + SHELL + '},{})}';
 
 function balance(s) { let b = 0; for (const ch of s) { if (ch === '{') b++; else if (ch === '}') b--; } return b; }
 
