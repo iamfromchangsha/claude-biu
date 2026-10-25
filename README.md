@@ -110,6 +110,30 @@ player.getState().playList(items)   ← 复用应用自己的播放器
 
 ## 怎么用
 
+### 启动方式（重要）
+
+双击 `启动 Claude Biu.cmd`（或直接双击 `Claude Biu\Claude Biu.exe`）。
+**如果自己建快捷方式，只加 `--no-sandbox`，不要加任何 `--disable-gpu*`。**
+
+原因：某些机器的 GPU 进程会崩（`GPU process exited unexpectedly: 0x80000003`
+→ `FATAL: GPU process isn't usable`），Chromium 只能回落到 **SwiftShader 软件 GL**
+才能渲染。加 `--no-sandbox` 是为了让那个 GPU 进程别崩。
+
+而 `--disable-gpu` / `--disable-gpu-compositing` / `--disable-software-rasterizer`
+恰恰**把这条回落路径也堵死**。实测同一台机器上，全屏播放器的帧率：
+
+| 启动参数 | 全屏播放器 FPS |
+|---|---|
+| `--no-sandbox` | **≈120（满帧）** |
+| `--no-sandbox --disable-gpu` | 8 |
+| `--no-sandbox --disable-gpu --disable-gpu-compositing` | 10 |
+| `… --disable-software-rasterizer` | 5.7 |
+
+也就是加了 `--disable-gpu` 会**慢 15 倍**——表现为打开全屏播放器（歌词区）后
+整个界面卡顿、频谱和歌词滚动掉帧。
+
+### 覆盖 app.asar
+
 把 `app.asar` 覆盖到 Biu 的安装目录即可：
 
 ```
