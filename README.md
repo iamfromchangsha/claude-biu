@@ -9,11 +9,11 @@
 | | 原始 Biu 1.16.0 | Claude Biu |
 |---|---|---|
 | 名称 | Biu | **Claude Biu** |
-| 品牌色 | 绿 `#1ed760` | **Anthropic 橙 `#d97757`** |
-| 底色 | 冷灰黑 `#17181a` | **暖黑 `#262624`** / **奶油 `#faf9f5`** |
-| 字体 | 全无衬线 | **标题与字标用衬线** |
+| 品牌色 | 绿 `#1ed760` | **液态玻璃（Paper / Deep Sea / Sage `#557B79`）** |
+| 窗口与材质 | 不透明冷灰黑 | **全透明无边框窗口 ＋ 真实 SVG 折射液态玻璃 ＋ 可调背景模糊度** |
+| 桌面歌词 | 纯白横排 | **弹性微焦动效 ＋ 5 套柔光配色 ＋ 横排 / 竖排双列切换** |
 | 图标 | 绿色电视机 | **三墨版画拟人形象** |
-| 推荐 | B 站官方 feed | 官方 feed **＋ 网易云每日推荐 / 私人 FM** |
+| 推荐 | B 站官方 feed | **首页按指定收藏夹个性推荐** ＋ 网易云每日推荐 / 私人 FM |
 
 ---
 
@@ -105,6 +105,28 @@ player.getState().playList(items)   ← 复用应用自己的播放器
 * 网易云 `/api/search/get` 不返回封面，用 `/api/v1/song/detail` 批量补
   （老版 `/api/song/detail` 已返回 405，`/api/album/{id}` 已返回 -462）。
 * 播放复用应用自己的播放器：单曲点 ▶，`播放全部 (24)` 一次把整批塞进队列。
+
+### 4. 首页「推荐音乐」升级：基于指定收藏夹的多通道个性推荐
+
+不再在首页（`/`）照搬 B 站官方的「音乐 / 鬼畜 / 流行」通用流，而是由 `src/recommend-page.js`（`window.__RECOMMEND_PAGE__`）接管首页：
+
+* **指定收藏夹与持久化**：读取当前 B 站账号的「我创建的」与「我收藏的」（兼容普通收藏夹与 `type=21` 合集），支持**单选即切**和**多选组合**，所选收藏夹持久化到 `localStorage`，页面切换自带内存缓存。
+* **三路融合推荐引擎**：
+  * **B 站协同关联推荐**（`/x/web-interface/archive/related`）：跨种子共现聚合，1–2 秒优先流式渲染，覆盖 OST、同人、Vocaloid、翻唱等小众曲目。
+  * **网易云语义扩展**：按同艺人、同合作者、风格词扩展并匹配 B 站音乐区视频。
+  * **常听 UP 推荐**：针对收藏夹内高频 UP 扩展未收藏曲目。
+* 自动排除所选收藏夹中已有的视频与同名曲目，支持「换一批」去重刷新、全部播放、单曲播放、下一首、原生收藏弹窗与外链打开。
+
+### 5. 液态玻璃（Liquid Glass）全透明窗口与背景模糊度调节
+
+* **真实 SVG 光学折射引擎**（`src/liquid-glass.js`）：在离屏 Canvas 上按 Snell 折射曲线与圆角矩形解析法线生成 4 组曲面位移贴图，挂载 `#lg-refract-bar` / `#lg-refract-search` / `#lg-refract-btn` / `#lg-refract-menu` 滤镜，并带指针定向高光与 `110ms` 轻压 / `420ms` 弹性回弹反馈（光学算法参考 `rdev/liquid-glass-react`、`9und30/glassy-liquid`、`shuding/liquid-glass`，均保留 MIT 署名）。
+* **全透明主窗口与文字适配**：主进程 `mainWindow` 启用 `transparent: true` + `#00000000`；渲染层采用全透明底 + 悬浮磨砂玻璃岛屿（侧栏、搜索胶囊、列表卡、底部悬浮播放条），同步提升浅/深桌面壁纸下的文字与标签对比度。
+* **背景模糊度滑块**：在「**设置 → 常规设置 → 外观**」新增「背景模糊度」滑块（`0px`–`40px`，实时联动所有玻璃层与窗口磨砂浓度并持久化）。
+
+### 6. 桌面歌词美化与横排 / 竖排双列切换
+
+* **独立桌面歌词页**（`src/desktop-lyrics-page.js`）：弹性滑入动效、翻译行错峰跟进、播放态柔光呼吸；提供「海盐银 / 晴空蓝 / 日落桃 / 极光绿 / 纯粹白」5 套高对比配色。
+* **横排 / 竖排双列排版**：支持 `writing-mode: vertical-rl` 竖排，含翻译歌词自动分为**右列原歌词 + 左列翻译**双列排布；主进程放宽 `MIN_WIDTH` 至 `100` 并新增 `desktop-lyrics:set-orientation` IPC，切换方向时自动调整窗口尺寸与位置。解锁态悬浮工具栏与「设置 → 外观」均可一键切换方向与配色。
 
 ---
 
@@ -211,12 +233,16 @@ node build/asar-pack.js <asarDir> <out.asar> <original-app.asar>
 beautify.css            Claude 风格主题层（整张令牌表 + 组件重做）
 build/
   build-claude.js       换牌补丁（幂等）
-  build-netease.js      网易云推荐功能补丁（幂等）
-  route-surgery.cjs     路由数组的深度感知插桩（带逐元素字节级校验）
+  build-netease.js      推荐、液态玻璃与桌面歌词构建补丁（幂等）
+  route-surgery.cjs     路由数组的深度感知插桩（首页 / 网易推荐 / 桌面歌词，带逐元素字节级校验）
   asar-pack.js          无依赖 asar 打包器
+  asar-unpack.js        无依赖 asar 解包器（自动保留 unpacked 条目）
 src/
-  netease-page.js       推荐页页面组件（未压缩）
+  recommend-page.js     首页「推荐音乐」多通道收藏夹个性推荐组件（未压缩）
+  netease-page.js       网易云推荐页页面组件（未压缩）
   netease.mjs           推荐功能的主进程模块
+  liquid-glass.js       液态玻璃 SVG 位移折射引擎、弹性交互与设置页外观扩展
+  desktop-lyrics-page.js  桌面歌词美化与横/竖排双列组件（未压缩）
 icon/                   成品图标 + 生成工具
 tools/netease-client.cjs  网易云 weapi 客户端（附赠工具）
 docs/                   截图

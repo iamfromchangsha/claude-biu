@@ -1,11 +1,14 @@
-// Add the "网易云推荐" feature to the Claude Biu build.
+// Add the "网易云推荐" + "推荐音乐" features to the Claude Biu build.
 //
-//  main.mjs      – import + register the netease IPC module
-//  preload.cjs   – expose the netease API to the renderer
-//  bundle        – sidebar entry + the route (initialises window.__BIU__)
-//  index.html    – load the page module before the app bundle
-//  netease.mjs   – the main-process module (copied from src/)
-//  netease-page.js – the page component (copied from src/)
+//  main.mjs        – import + register the netease IPC module
+//  preload.cjs     – expose the netease API to the renderer
+//  bundle          – sidebar entry + the routes (initialises window.__BIU__)
+//  index.html      – load the page modules before the app bundle
+//  netease.mjs     – the main-process module (copied from src/)
+//  netease-page.js – the netease page component (copied from src/)
+//  recommend-page.js – the home recommendation page (copied from src/)
+//  liquid-glass.js – the Liquid Glass optics runtime (copied from src/)
+//  beautify.css    – the skin (synced into dist so the shipped tree has it)
 //
 // Every patch is idempotent: re-running on an already-patched tree is a no-op.
 // Re-running on a tree patched by an older version *upgrades* it (the netease
@@ -102,6 +105,49 @@ patch(mainMjs, 'main.mjs: register handlers', (s) => {
   return s.replace(a, a + '\n  registerNeteaseIpc({ channel, getUserDataPath });');
 }, (s) => s.includes('registerNeteaseIpc({ channel, getUserDataPath })'));
 
+patch(mainMjs, 'main.mjs: transparent main window', (s) => {
+  const a = '    // 无边框\n    frame: false,\n    transparent: false,\n    titleBarStyle: "hidden",';
+  must(s.includes(a), 'mainWindow transparent anchor not found');
+  return s.replace(a, '    // 无边框\n    frame: false,\n    transparent: true,\n    backgroundColor: "#00000000",');
+}, (s) => s.includes('    // 无边框\n    frame: false,\n    transparent: true,\n    backgroundColor: "#00000000",'));
+
+patch(mainMjs, 'main.mjs: desktop lyrics minWidth for vertical mode', (s) => {
+  const a = 'const MIN_WIDTH = 480;\nconst MIN_HEIGHT = 80;';
+  must(s.includes(a), 'desktop lyrics MIN_WIDTH anchor not found');
+  return s.replace(a, 'const MIN_WIDTH = 100;\nconst MIN_HEIGHT = 80;');
+}, (s) => s.includes('const MIN_WIDTH = 100;\nconst MIN_HEIGHT = 80;'));
+
+patch(mainMjs, 'main.mjs: desktop lyrics orientation & style IPC', (s) => {
+  const a = '  ipcMain.handle(channel.desktopLyrics.getContent, () => getLastDesktopLyricsPayload());';
+  must(s.includes(a), 'desktop lyrics getContent handler anchor not found');
+  const inject = `
+  ipcMain.handle("desktop-lyrics:set-orientation", (_e, orientation) => {
+    const mode = orientation === "vertical" ? "vertical" : "horizontal";
+    if (!desktopLyricsWindow || desktopLyricsWindow.isDestroyed()) return { ok: true, mode };
+    const { workArea } = screen.getPrimaryDisplay();
+    if (mode === "vertical") {
+      const width = Math.min(210, Math.max(150, Math.round(workArea.width * 0.12)));
+      const height = Math.min(680, Math.max(420, workArea.height - 140));
+      desktopLyricsWindow.setBounds({
+        x: Math.round(workArea.x + workArea.width - width - 36),
+        y: Math.round(workArea.y + (workArea.height - height) / 2),
+        width,
+        height
+      });
+    } else {
+      desktopLyricsWindow.setBounds(getDefaultBounds());
+    }
+    persistBounds();
+    return { ok: true, mode };
+  });
+  ipcMain.on("desktop-lyrics:style-sync", (_e, style) => {
+    if (desktopLyricsWindow && !desktopLyricsWindow.isDestroyed()) {
+      desktopLyricsWindow.webContents.send("desktop-lyrics:style", style);
+    }
+  });`;
+  return s.replace(a, a + inject);
+}, (s) => s.includes('desktop-lyrics:set-orientation'));
+
 /* ------------------------------------------------------------ preload.cjs */
 console.log('[netease] preload');
 const preload = path.join(asar, '.electron', 'preload.cjs');
@@ -122,11 +168,14 @@ rewrite(preload, 'preload: api methods', (s) => {
     '  neteaseLogout: () => electron.ipcRenderer.invoke(channel.netease.logout),',
     '  neteaseSearch: (params) => electron.ipcRenderer.invoke(channel.netease.search, params),',
     '  neteaseSongDetail: (params) => electron.ipcRenderer.invoke(channel.netease.songDetail, params),',
+    '  setDesktopLyricsOrientation: (orientation) => electron.ipcRenderer.invoke("desktop-lyrics:set-orientation", orientation),',
+    '  broadcastDesktopLyricsStyle: (style) => electron.ipcRenderer.send("desktop-lyrics:style-sync", style),',
+    '  onDesktopLyricsStyle: (cb) => { const h = (_e, st) => cb(st); electron.ipcRenderer.on("desktop-lyrics:style", h); return () => electron.ipcRenderer.removeListener("desktop-lyrics:style", h); },',
   ];
-  // Drop every previously-injected netease api line first, then insert the
+  // Drop every previously-injected netease / desktop-lyrics style api line first, then insert the
   // current set. Matching on the *old* method list would leave duplicates on a
   // tree patched by an earlier version of this script.
-  const lines = s.split('\n').filter((l) => !/^\s+netease(Account|Recommend|Fm|Login|Logout|Search|SongDetail):/.test(l));
+  const lines = s.split('\n').filter((l) => !/^\s+(netease(Account|Recommend|Fm|Login|Logout|Search|SongDetail)|setDesktopLyricsOrientation|broadcastDesktopLyricsStyle|onDesktopLyricsStyle):/.test(l));
   const at = lines.findIndex((l) => l.includes('searchLrclibLyrics:'));
   must(at >= 0, 'api anchor not found');
   lines.splice(at + 1, 0, ...api);
@@ -169,14 +218,35 @@ execFileSync(process.execPath, [surgery, work], { stdio: 'inherit' });
 /* -------------------------------------------------------------- index.html */
 console.log('[netease] html shell');
 const indexHtml = path.join(asar, 'dist', 'web', 'index.html');
-patch(indexHtml, 'html: load the page module', (s) => {
-  const a = '<script defer src="./static/js/index.fd3c5efe.js"></script>';
-  must(s.includes(a), 'app bundle script tag not found');
-  return s.replace(a, '<script defer src="./static/js/netease-page.js"></script>' + a);
+const APP_SCRIPT = '<script defer src="./static/js/index.fd3c5efe.js"></script>';
+
+// Page modules must be loaded before the app bundle that references them. Each
+// tag is guarded independently so a tree that already carries one of them still
+// picks up the other.
+patch(indexHtml, 'html: load the netease page module', (s) => {
+  must(s.includes(APP_SCRIPT), 'app bundle script tag not found');
+  return s.replace(APP_SCRIPT, '<script defer src="./static/js/netease-page.js"></script>' + APP_SCRIPT);
 }, (s) => s.includes('netease-page.js'));
 
+patch(indexHtml, 'html: load the recommend page module', (s) => {
+  must(s.includes(APP_SCRIPT), 'app bundle script tag not found');
+  return s.replace(APP_SCRIPT, '<script defer src="./static/js/recommend-page.js"></script>' + APP_SCRIPT);
+}, (s) => s.includes('recommend-page.js'));
+
+patch(indexHtml, 'html: load the desktop lyrics page module', (s) => {
+  must(s.includes(APP_SCRIPT), 'app bundle script tag not found');
+  return s.replace(APP_SCRIPT, '<script defer src="./static/js/desktop-lyrics-page.js"></script>' + APP_SCRIPT);
+}, (s) => s.includes('desktop-lyrics-page.js'));
+
+// Injected last so the tag lands immediately before the app bundle, after the
+// page modules that the bundle expects to find on window.
+patch(indexHtml, 'html: load the liquid glass runtime', (s) => {
+  must(s.includes(APP_SCRIPT), 'app bundle script tag not found');
+  return s.replace(APP_SCRIPT, '<script defer src="./static/js/liquid-glass.js"></script>' + APP_SCRIPT);
+}, (s) => s.includes('liquid-glass.js'));
+
 /* ------------------------------------------------------------ source files */
-// The patches above only insert references. The two new source files have to be
+// The patches above only insert references. The new source files have to be
 // copied into the tree, otherwise the packaged app references a module that
 // isn't there.
 console.log('[netease] source files');
@@ -185,6 +255,9 @@ must(srcDir, 'src/ not found (looked next to the script and in the work dir)');
 const SOURCES = [
   [path.join(srcDir, 'netease.mjs'), path.join(asar, '.electron', 'netease.mjs')],
   [path.join(srcDir, 'netease-page.js'), path.join(asar, 'dist', 'web', 'static', 'js', 'netease-page.js')],
+  [path.join(srcDir, 'recommend-page.js'), path.join(asar, 'dist', 'web', 'static', 'js', 'recommend-page.js')],
+  [path.join(srcDir, 'desktop-lyrics-page.js'), path.join(asar, 'dist', 'web', 'static', 'js', 'desktop-lyrics-page.js')],
+  [path.join(srcDir, 'liquid-glass.js'), path.join(asar, 'dist', 'web', 'static', 'js', 'liquid-glass.js')],
 ];
 for (const [from, to] of SOURCES) {
   must(fs.existsSync(from), 'source file missing: ' + from);
@@ -194,6 +267,23 @@ for (const [from, to] of SOURCES) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.copyFileSync(from, to);
   console.log('  copied   ' + path.relative(asar, to));
+}
+
+// The skin lives at the repo root, but build.js / build-claude.js also write it
+// into dist. Keep the shipped tree in sync when the file is available.
+const cssSrc = findUp('beautify.css');
+if (cssSrc) {
+  const cssDst = path.join(asar, 'dist', 'web', 'static', 'css', 'beautify.css');
+  const same = fs.existsSync(cssDst) && fs.readFileSync(cssSrc).equals(fs.readFileSync(cssDst));
+  if (same) {
+    console.log('  already  beautify.css');
+  } else {
+    fs.mkdirSync(path.dirname(cssDst), { recursive: true });
+    fs.copyFileSync(cssSrc, cssDst);
+    console.log('  copied   ' + path.relative(asar, cssDst));
+  }
+} else {
+  console.log('  skip     beautify.css (not found)');
 }
 
 console.log('[netease] ok');
